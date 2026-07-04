@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dosepack — medicine schedule</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #F0F4F2;
+    --surface: #FFFFFF;
+    --surface-sunken: #E7ECE9;
+    --ink: #1C2321;
+    --ink-soft: #55605A;
+    --ink-faint: #8A9089;
+    --line: #DAE1DC;
+    --brand: #2F6F5E;
+    --brand-dark: #204C40;
+    --brand-tint: #E1EEE9;
+    --due: #B9542A;
+    --due-tint: #FBE9E0;
+    --taken: #3F7D4F;
+    --taken-tint: #E5F1E7;
+    --missed: #A83A2E;
+    --missed-tint: #FAE7E4;
+    --radius-card: 16px;
+    --radius-ctrl: 10px;
+    font-family: 'IBM Plex Sans', sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    -webkit-font-smoothing:antialiased;
+  }
+  .app{
+    max-width:720px;
+    margin:0 auto;
+    padding:28px 20px 80px;
+  }
+  .display{ font-family:'Space Grotesk', sans-serif; }
+  .mono{ font-family:'IBM Plex Mono', monospace; }
+
+  /* header */
+  header{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    margin-bottom:24px;
+  }
+  .brandmark{
+    display:flex;
+    align-items:center;
+    gap:10px;
+  }
+  .brandmark .dot{
+    width:14px;height:14px;border-radius:50%;
+    background:var(--brand);
+    box-shadow: 0 0 0 3px var(--brand-tint);
+  }
+  h1{
+    font-size:20px;
+    font-weight:700;
+    margin:0;
+    letter-spacing:0.2px;
+  }
+  .date-line{
+    font-size:13px;
+    color:var(--ink-soft);
+    margin-top:2px;
+  }
+  .ring-wrap{ text-align:right; }
+  .ring-pct{
+    font-size:22px;
+    font-weight:700;
+  }
+  .ring-label{
+    font-size:11px;
+    color:var(--ink-faint);
+    text-transform:uppercase;
+    letter-spacing:0.6px;
+  }
+
+  section{ margin-bottom:32px; }
+  .section-head{
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+    margin-bottom:12px;
+  }
+  .section-title{
+    font-size:13px;
+    font-weight:600;
+    text-transform:uppercase;
+    letter-spacing:0.8px;
+    color:var(--ink-soft);
+  }
+  .section-sub{
+    font-size:12px;
+    color:var(--ink-faint);
+  }
+
+  /* today blister row */
+  .blister-row{
+    display:flex;
+    gap:10px;
+    overflow-x:auto;
+    padding-bottom:4px;
+  }
+  .dose-bubble{
+    flex:0 0 auto;
+    width:132px;
+    min-height:150px;
+    background:var(--surface);
+    border:1.5px solid var(--line);
+    border-radius:20px;
+    padding:14px 12px;
+    display:flex;
+    flex-direction:column;
+    justify-content:space-between;
+    cursor:pointer;
+    transition:border-color .15s, background .15s;
+    position:relative;
+  }
+  .dose-bubble:hover{ border-color:var(--ink-faint); }
+  .dose-bubble.taken{ background:var(--taken-tint); border-color:var(--taken); }
+  .dose-bubble.missed{ background:var(--missed-tint); border-color:var(--missed); }
+  .dose-bubble.due{ border-color:var(--due); }
+  .dose-time{
+    font-size:12px;
+    font-weight:500;
+    color:var(--ink-soft);
+  }
+  .dose-name{
+    font-size:15px;
+    font-weight:600;
+    line-height:1.25;
+    margin:6px 0 2px;
+  }
+  .dose-dosage{
+    font-size:12px;
+    color:var(--ink-faint);
+  }
+  .dose-status-row{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    margin-top:10px;
+  }
+  .pop{
+    width:26px;height:26px;border-radius:50%;
+    border:1.5px solid var(--line);
+    display:flex;align-items:center;justify-content:center;
+    font-size:14px;
+    background:var(--surface-sunken);
+  }
+  .dose-bubble.taken .pop{ background:var(--taken); border-color:var(--taken); color:#fff; }
+  .dose-bubble.missed .pop{ background:var(--missed); border-color:var(--missed); color:#fff; }
+  .status-tag{
+    font-size:10.5px;
+    font-weight:600;
+    text-transform:uppercase;
+    letter-spacing:0.4px;
+    color:var(--ink-faint);
+  }
+  .dose-bubble.taken .status-tag{ color:var(--taken); }
+  .dose-bubble.missed .status-tag{ color:var(--missed); }
+  .dose-bubble.due .status-tag{ color:var(--due); }
+
+  .empty-note{
+    font-size:13px;
+    color:var(--ink-faint);
+    padding:18px;
+    background:var(--surface);
+    border:1.5px dashed var(--line);
+    border-radius:var(--radius-card);
+    text-align:center;
+  }
+
+  /* weekly blister strip */
+  .week-strip{
+    display:grid;
+    grid-template-columns:repeat(7, 1fr);
+    gap:8px;
+    background:var(--surface);
+    border:1.5px solid var(--line);
+    border-radius:var(--radius-card);
+    padding:16px 12px;
+  }
+  .week-cell{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:6px;
+  }
+  .week-day{
+    font-size:10.5px;
+    font-weight:600;
+    color:var(--ink-faint);
+    text-transform:uppercase;
+  }
+  .week-ring{ position:relative; width:38px; height:38px; }
+  .week-ring svg{ transform:rotate(-90deg); }
+  .week-ring-track{ stroke:var(--surface-sunken); }
+  .week-ring-fill{ stroke:var(--brand); stroke-linecap:round; transition:stroke-dashoffset .3s; }
+  .week-ring-fill.none{ stroke:var(--line); }
+  .week-ring-num{
+    position:absolute; inset:0;
+    display:flex; align-items:center; justify-content:center;
+    font-size:10px; font-weight:600; color:var(--ink-soft);
+  }
+  .week-date{ font-size:10px; color:var(--ink-faint); }
+
+  /* medication list */
+  .med-list{ display:flex; flex-direction:column; gap:8px; }
+  .med-row{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    background:var(--surface);
+    border:1.5px solid var(--line);
+    border-radius:var(--radius-ctrl);
+    padding:12px 14px;
+  }
+  .med-swatch{
+    width:12px;height:12px;border-radius:50%;
+    flex:0 0 auto;
+  }
+  .med-info{ flex:1; min-width:0; }
+  .med-name{ font-size:14px; font-weight:600; }
+  .med-meta{ font-size:12px; color:var(--ink-faint); margin-top:2px; }
+  .med-actions{ display:flex; gap:6px; }
+  .icon-btn{
+    width:30px; height:30px;
+    border-radius:8px;
+    border:1.5px solid var(--line);
+    background:var(--surface);
+    color:var(--ink-soft);
+    display:flex; align-items:center; justify-content:center;
+    cursor:pointer;
+    font-size:14px;
+  }
+  .icon-btn:hover{ border-color:var(--ink-faint); }
+
+  /* add medication */
+  .add-toggle{
+    width:100%;
+    padding:12px;
+    border-radius:var(--radius-ctrl);
+    border:1.5px dashed var(--line);
+    background:transparent;
+    color:var(--brand-dark);
+    font-weight:600;
+    font-size:13px;
+    cursor:pointer;
+  }
+  .add-toggle:hover{ border-color:var(--brand); background:var(--brand-tint); }
+
+  .form-panel{
+    background:var(--surface);
+    border:1.5px solid var(--line);
+    border-radius:var(--radius-card);
+    padding:18px;
+    margin-top:10px;
+  }
+  .field{ margin-bottom:14px; }
+  .field label{
+    display:block;
+    font-size:12px;
+    font-weight:600;
+    color:var(--ink-soft);
+    margin-bottom:5px;
+  }
+  .field input, .field select{
+    width:100%;
+    padding:9px 10px;
+    border:1.5px solid var(--line);
+    border-radius:8px;
+    font-size:14px;
+    font-family:inherit;
+    background:var(--surface);
+    color:var(--ink);
+  }
+  .field input:focus, .field select:focus{
+    outline:none; border-color:var(--brand);
+  }
+  .two-col{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .times-row{ display:flex; flex-wrap:wrap; gap:8px; }
+  .time-chip{
+    display:flex; align-items:center; gap:6px;
+    background:var(--surface-sunken);
+    border-radius:20px;
+    padding:5px 6px 5px 12px;
+    font-size:13px;
+    font-family:'IBM Plex Mono', monospace;
+  }
+  .time-chip button{
+    border:none; background:transparent; cursor:pointer;
+    width:20px; height:20px; border-radius:50%;
+    color:var(--ink-faint); font-size:13px;
+  }
+  .add-time-row{ display:flex; gap:8px; align-items:center; }
+  .add-time-row input{ width:auto; flex:0 0 130px; }
+  .swatch-row{ display:flex; gap:8px; }
+  .swatch-choice{
+    width:26px;height:26px;border-radius:50%;
+    cursor:pointer;
+    border:2px solid transparent;
+  }
+  .swatch-choice.selected{ border-color:var(--ink); }
+  .form-actions{ display:flex; gap:10px; margin-top:6px; }
+  .btn{
+    padding:9px 16px;
+    border-radius:9px;
+    font-size:13px;
+    font-weight:600;
+    cursor:pointer;
+    border:1.5px solid var(--line);
+    background:var(--surface);
+    color:var(--ink);
+  }
+  .btn.primary{
+    background:var(--brand);
+    border-color:var(--brand);
+    color:#fff;
+  }
+  .btn.primary:hover{ background:var(--brand-dark); }
+  .btn:hover{ border-color:var(--ink-faint); }
+
+  .toast{
+    position:fixed;
+    bottom:22px; left:50%; transform:translateX(-50%) translateY(20px);
+    background:var(--ink);
+    color:#fff;
+    padding:10px 18px;
+    border-radius:20px;
+    font-size:13px;
+    opacity:0;
+    transition:opacity .2s, transform .2s;
+    pointer-events:none;
+  }
+  .toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+
+  @media (max-width:480px){
+    .two-col{ grid-template-columns:1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+
+  <header>
+    <div class="brandmark">
+      <span class="dot"></span>
+      <div>
+        <h1 class="display">Dosepack</h1>
+        <div class="date-line" id="date-line"></div>
+      </div>
+    </div>
+    <div class="ring-wrap">
+      <div class="ring-pct display" id="today-pct">—</div>
+      <div class="ring-label">taken today</div>
+    </div>
+  </header>
+
+  <section>
+    <div class="section-head">
+      <div class="section-title">Today</div>
+      <div class="section-sub" id="today-sub"></div>
+    </div>
+    <div class="blister-row" id="today-row"></div>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <div class="section-title">This week</div>
+      <div class="section-sub">Adherence, Monday to Sunday</div>
+    </div>
+    <div class="week-strip" id="week-strip"></div>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <div class="section-title">Medications</div>
+      <div class="section-sub" id="med-count-sub"></div>
+    </div>
+    <div class="med-list" id="med-list"></div>
+    <button class="add-toggle" id="add-toggle" style="margin-top:10px;">+ Add a medication</button>
+    <div class="form-panel" id="form-panel" style="display:none;"></div>
+  </section>
+
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  const SWATCHES = ['#2F6F5E','#B9542A','#4C6B8A','#8A5FA8','#B9863B','#5A8F6E'];
+  let medications = [];
+  let dosesByDate = {};
+  let editingId = null;
+
+  const todayISO = () => new Date().toISOString().slice(0,10);
+  const pad = n => String(n).padStart(2,'0');
+
+  function fmtTime(t){
+    const [h,m] = t.split(':').map(Number);
+    const ampm = h >= 12 ? 'PM' : 'AM';
+    const h12 = ((h+11)%12)+1;
+    return `${h12}:${pad(m)} ${ampm}`;
+  }
+
+  function dateKey(d){ return d.toISOString().slice(0,10); }
+
+  function weekDates(){
+    const now = new Date();
+    const day = (now.getDay()+6)%7; // Monday=0
+    const monday = new Date(now);
+    monday.setDate(now.getDate()-day);
+    const arr = [];
+    for(let i=0;i<7;i++){
+      const d = new Date(monday);
+      d.setDate(monday.getDate()+i);
+      arr.push(d);
+    }
+    return arr;
+  }
+
+  async function loadData(){
+    try{
+      const meds = await window.storage.get('medications', false);
+      medications = meds ? JSON.parse(meds.value) : [];
+    }catch(e){ medications = []; }
+    const dates = weekDates();
+    dates.push(new Date());
+    for(const d of dates){
+      const key = dateKey(d);
+      if(dosesByDate[key]) continue;
+      try{
+        const res = await window.storage.get('doses:'+key, false);
+        dosesByDate[key] = res ? JSON.parse(res.value) : {};
+      }catch(e){
+        dosesByDate[key] = {};
+      }
+    }
+  }
+
+  async function saveMedications(){
+    try{ await window.storage.set('medications', JSON.stringify(medications), false); }
+    catch(e){ showToast("Couldn't save. Try again."); }
+  }
+
+  async function saveDoses(dateKeyStr){
+    try{ await window.storage.set('doses:'+dateKeyStr, JSON.stringify(dosesByDate[dateKeyStr]||{}), false); }
+    catch(e){ showToast("Couldn't save. Try again."); }
+  }
+
+  function showToast(msg){
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._timer);
+    t._timer = setTimeout(()=>t.classList.remove('show'), 2200);
+  }
+
+  function todayDoseList(){
+    const key = todayISO();
+    const log = dosesByDate[key] || {};
+    const list = [];
+    medications.forEach(med=>{
+      med.times.forEach(t=>{
+        const doseId = med.id+'|'+t;
+        list.push({
+          doseId, medId: med.id, name: med.name, dosage: med.dosage,
+          color: med.color, time: t, status: log[doseId] || null
+        });
+      });
+    });
+    list.sort((a,b)=> a.time.localeCompare(b.time));
+    return list;
+  }
+
+  function isDue(time){
+    const now = new Date();
+    const [h,m] = time.split(':').map(Number);
+    const diffMin = (now.getHours()*60+now.getMinutes()) - (h*60+m);
+    return diffMin >= 0 && diffMin < 60;
+  }
+
+  function renderHeader(){
+    const now = new Date();
+    document.getElementById('date-line').textContent = now.toLocaleDateString(undefined,{weekday:'long', month:'long', day:'numeric'});
+    const doses = todayDoseList();
+    const takenCount = doses.filter(d=>d.status==='taken').length;
+    const pct = doses.length ? Math.round((takenCount/doses.length)*100) : 0;
+    document.getElementById('today-pct').textContent = doses.length ? pct+'%' : '—';
+    document.getElementById('today-sub').textContent = doses.length ? `${takenCount} of ${doses.length} doses` : 'No doses scheduled';
+  }
+
+  function renderToday(){
+    const row = document.getElementById('today-row');
+    const doses = todayDoseList();
+    if(!doses.length){
+      row.innerHTML = '<div class="empty-note" style="width:100%;">No doses scheduled today. Add a medication below to get started.</div>';
+      return;
+    }
+    row.innerHTML = doses.map(d=>{
+      const due = !d.status && isDue(d.time);
+      const cls = d.status==='taken' ? 'taken' : d.status==='missed' ? 'missed' : (due ? 'due' : '');
+      const tag = d.status==='taken' ? 'Taken' : d.status==='missed' ? 'Missed' : (due ? 'Due now' : fmtTime(d.time));
+      const icon = d.status==='taken' ? '✓' : d.status==='missed' ? '✕' : '';
+      return `<div class="dose-bubble ${cls}" data-dose="${d.doseId}" data-name="${encodeURIComponent(d.name)}">
+        <div>
+          <div class="dose-time mono">${fmtTime(d.time)}</div>
+          <div class="dose-name">${escapeHtml(d.name)}</div>
+          <div class="dose-dosage">${escapeHtml(d.dosage||'')}</div>
+        </div>
+        <div class="dose-status-row">
+          <span class="status-tag">${tag}</span>
+          <span class="pop" style="${d.status ? '' : 'background:'+hexToTint(d.color)+';border-color:'+d.color+';'}">${icon}</span>
+        </div>
+      </div>`;
+    }).join('');
+    row.querySelectorAll('.dose-bubble').forEach(el=>{
+      el.addEventListener('click', ()=>cycleDose(el.dataset.dose, decodeURIComponent(el.dataset.name)));
+    });
+  }
+
+  function hexToTint(hex){
+    return hex || '#ccc';
+  }
+
+  async function cycleDose(doseId, name){
+    const key = todayISO();
+    if(!dosesByDate[key]) dosesByDate[key] = {};
+    const cur = dosesByDate[key][doseId];
+    let next;
+    if(!cur) next = 'taken';
+    else if(cur==='taken') next = 'missed';
+    else next = null;
+    if(next) dosesByDate[key][doseId] = next;
+    else delete dosesByDate[key][doseId];
+    await saveDoses(key);
+    renderHeader();
+    renderToday();
+    renderWeek();
+    if(next==='taken') showToast(name+' marked as taken');
+    else if(next==='missed') showToast(name+' marked as missed');
+  }
+
+  function renderWeek(){
+    const strip = document.getElementById('week-strip');
+    const dates = weekDates();
+    const dayNames = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+    strip.innerHTML = dates.map((d,i)=>{
+      const key = dateKey(d);
+      const log = dosesByDate[key] || {};
+      let total = 0, taken = 0;
+      medications.forEach(med=>{
+        med.times.forEach(t=>{
+          const isPast = key < todayISO() || (key===todayISO());
+          if(!isPast) return;
+          total++;
+          if(log[med.id+'|'+t]==='taken') taken++;
+        });
+      });
+      const pct = total ? taken/total : 0;
+      const r = 15, circ = 2*Math.PI*r;
+      const offset = circ * (1-pct);
+      const isFuture = key > todayISO();
+      const numLabel = isFuture ? '' : (total ? Math.round(pct*100) : '–');
+      return `<div class="week-cell">
+        <div class="week-day">${dayNames[i]}</div>
+        <div class="week-ring">
+          <svg width="38" height="38">
+            <circle class="week-ring-track" cx="19" cy="19" r="${r}" fill="none" stroke-width="4"></circle>
+            <circle class="week-ring-fill ${total?'':'none'}" cx="19" cy="19" r="${r}" fill="none" stroke-width="4"
+              stroke-dasharray="${circ}" stroke-dashoffset="${total?offset:0}"></circle>
+          </svg>
+          <div class="week-ring-num mono">${numLabel}</div>
+        </div>
+        <div class="week-date mono">${d.getDate()}</div>
+      </div>`;
+    }).join('');
+  }
+
+  function renderMedList(){
+    const list = document.getElementById('med-list');
+    document.getElementById('med-count-sub').textContent = medications.length
+      ? `${medications.length} medication${medications.length>1?'s':''}` : '';
+    if(!medications.length){
+      list.innerHTML = '<div class="empty-note">No medications added yet.</div>';
+      return;
+    }
+    list.innerHTML = medications.map(m=>`
+      <div class="med-row">
+        <span class="med-swatch" style="background:${m.color}"></span>
+        <div class="med-info">
+          <div class="med-name">${escapeHtml(m.name)}</div>
+          <div class="med-meta">${escapeHtml(m.dosage||'No dosage set')} · ${m.times.map(fmtTime).join(', ')}</div>
+        </div>
+        <div class="med-actions">
+          <button class="icon-btn" data-edit="${m.id}" aria-label="Edit ${escapeHtml(m.name)}">✎</button>
+          <button class="icon-btn" data-del="${m.id}" aria-label="Delete ${escapeHtml(m.name)}">🗑</button>
+        </div>
+      </div>
+    `).join('');
+    list.querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click', ()=>openForm(b.dataset.edit)));
+    list.querySelectorAll('[data-del]').forEach(b=>b.addEventListener('click', ()=>deleteMed(b.dataset.del)));
+  }
+
+  async function deleteMed(id){
+    const med = medications.find(m=>m.id===id);
+    medications = medications.filter(m=>m.id!==id);
+    await saveMedications();
+    renderAll();
+    if(med) showToast(med.name+' removed');
+  }
+
+  function escapeHtml(str){
+    return String(str).replace(/[&<>"']/g, s=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+  }
+
+  // ---- form ----
+  let formTimes = [];
+  let formColor = SWATCHES[0];
+
+  function openForm(id){
+    editingId = id || null;
+    const med = id ? medications.find(m=>m.id===id) : null;
+    formTimes = med ? [...med.times] : ['08:00'];
+    formColor = med ? med.color : SWATCHES[medications.length % SWATCHES.length];
+    const panel = document.getElementById('form-panel');
+    panel.style.display = 'block';
+    document.getElementById('add-toggle').style.display = 'none';
+    panel.innerHTML = `
+      <div class="field">
+        <label for="f-name">Medication name</label>
+        <input id="f-name" type="text" placeholder="Metformin" value="${med?escapeHtml(med.name):''}">
+      </div>
+      <div class="two-col">
+        <div class="field">
+          <label for="f-dosage">Dosage</label>
+          <input id="f-dosage" type="text" placeholder="500 mg, 1 tablet" value="${med?escapeHtml(med.dosage||''):''}">
+        </div>
+        <div class="field">
+          <label>Color tag</label>
+          <div class="swatch-row" id="f-swatches"></div>
+        </div>
+      </div>
+      <div class="field">
+        <label>Times per day</label>
+        <div class="times-row" id="f-times"></div>
+        <div class="add-time-row" style="margin-top:8px;">
+          <input id="f-newtime" type="time" value="08:00">
+          <button class="btn" id="f-addtime" type="button">Add time</button>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button class="btn primary" id="f-save" type="button">${med?'Save changes':'Add medication'}</button>
+        <button class="btn" id="f-cancel" type="button">Cancel</button>
+      </div>
+    `;
+    renderFormSwatches();
+    renderFormTimes();
+    document.getElementById('f-addtime').addEventListener('click', ()=>{
+      const v = document.getElementById('f-newtime').value;
+      if(v && !formTimes.includes(v)){
+        formTimes.push(v);
+        formTimes.sort();
+        renderFormTimes();
+      }
+    });
+    document.getElementById('f-save').addEventListener('click', saveForm);
+    document.getElementById('f-cancel').addEventListener('click', closeForm);
+    panel.scrollIntoView({behavior:'smooth', block:'nearest'});
+  }
+
+  function renderFormSwatches(){
+    const wrap = document.getElementById('f-swatches');
+    wrap.innerHTML = SWATCHES.map(c=>`<span class="swatch-choice ${c===formColor?'selected':''}" style="background:${c}" data-color="${c}"></span>`).join('');
+    wrap.querySelectorAll('.swatch-choice').forEach(s=>{
+      s.addEventListener('click', ()=>{ formColor = s.dataset.color; renderFormSwatches(); });
+    });
+  }
+
+  function renderFormTimes(){
+    const wrap = document.getElementById('f-times');
+    wrap.innerHTML = formTimes.map(t=>`<span class="time-chip mono">${fmtTime(t)}<button type="button" data-t="${t}">✕</button></span>`).join('');
+    wrap.querySelectorAll('button').forEach(b=>{
+      b.addEventListener('click', ()=>{
+        formTimes = formTimes.filter(t=>t!==b.dataset.t);
+        renderFormTimes();
+      });
+    });
+  }
+
+  async function saveForm(){
+    const name = document.getElementById('f-name').value.trim();
+    const dosage = document.getElementById('f-dosage').value.trim();
+    if(!name){ showToast('Enter a medication name'); return; }
+    if(!formTimes.length){ showToast('Add at least one time'); return; }
+    if(editingId){
+      const med = medications.find(m=>m.id===editingId);
+      med.name = name; med.dosage = dosage; med.times = [...formTimes]; med.color = formColor;
+    }else{
+      medications.push({
+        id: 'm'+Date.now(),
+        name, dosage, times:[...formTimes], color: formColor
+      });
+    }
+    await saveMedications();
+    closeForm();
+    renderAll();
+    showToast(editingId ? 'Changes saved' : name+' added');
+  }
+
+  function closeForm(){
+    editingId = null;
+    document.getElementById('form-panel').style.display = 'none';
+    document.getElementById('form-panel').innerHTML = '';
+    document.getElementById('add-toggle').style.display = 'block';
+  }
+
+  document.getElementById('add-toggle').addEventListener('click', ()=>openForm(null));
+
+  function renderAll(){
+    renderHeader();
+    renderToday();
+    renderWeek();
+    renderMedList();
+  }
+
+  (async function init(){
+    await loadData();
+    renderAll();
+    setInterval(()=>{ renderHeader(); renderToday(); }, 60000);
+  })();
+})();
+</script>
+</body>
+</html>
